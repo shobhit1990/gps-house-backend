@@ -7,7 +7,6 @@ import {
 import { Client } from "../domain/entities/mysql/Client";
 import { Geofence } from "../domain/entities/mysql/Geofence";
 import { GeofType } from "../domain/entities/mysql/GeofType";
-import { User } from "../domain/entities/mysql/User";
 import { Status } from "../domain/enums/status";
 import { IGeofenceRepository } from "../domain/repositories/mysql/IGeofenceRepository";
 import { AppError } from "../utils/errors";
@@ -15,6 +14,7 @@ import {
   GeofenceResponse,
   IGeofenceService,
 } from "./interfaces/IGeofenceService";
+import { resolveActorClientByExternalId } from "../utils/resolveActorClient";
 
 @injectable()
 export class GeofenceService implements IGeofenceService {
@@ -174,28 +174,7 @@ export class GeofenceService implements IGeofenceService {
   private async findActor(
     userExternalId?: string,
   ): Promise<Client | undefined> {
-    if (userExternalId === undefined) return undefined;
-    if (typeof userExternalId !== "string" || !userExternalId.trim()) {
-      throw new AppError("Invalid user ID", 401);
-    }
-
-    const em = this.em.fork();
-    const user = await em.findOne(User, {
-      externalId: userExternalId,
-      isDeleted: false,
-      status: Status.ACTIVE,
-    });
-    if (!user) {
-      throw new AppError("User not found", 401);
-    }
-
-    const actor = await em.findOne(Client, {
-      externalId: user.externalId,
-      isDeleted: false,
-      status: Status.ACTIVE,
-    });
-    return actor ?? undefined;
-   
+    return resolveActorClientByExternalId(this.em, userExternalId);
   }
 
   private toResponse(geofence: Geofence): GeofenceResponse {

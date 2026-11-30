@@ -28,6 +28,7 @@ import { AddAlertType } from "../../../domain/enums/AddAlertType";
 import { GeofenceRestrictionType } from "../../../domain/enums/GeofenceRestrictionType";
 import { TripRestrictionType } from "../../../domain/enums/TripRestrictionType";
 import { Status } from "../../../domain/enums/status";
+import { VehicleStatus } from "../../../domain/enums/VehicleStatus";
 
 @injectable()
 export class MasterController {
@@ -313,6 +314,21 @@ export class MasterController {
       res.status(200).json({
         data: statusList,
         message: "Idle summary status list fetched successfully",
+      });
+    },
+  );
+
+  /** Status Report filter — VehicleStatus enum multi-select options. */
+  getMasterVehicleStatusList = asyncHandler(
+    async (_req: Request, res: Response) => {
+      const statusList = Object.values(VehicleStatus).map((value) => ({
+        id: value,
+        label: value,
+        value,
+      }));
+      res.status(200).json({
+        data: statusList,
+        message: "Vehicle status list fetched successfully",
       });
     },
   );

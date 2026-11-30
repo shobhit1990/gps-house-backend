@@ -6,7 +6,6 @@ import {
 } from "../domain/dto/AddAlertFormDto";
 import { AddAlert } from "../domain/entities/mysql/AddAlert";
 import { Client } from "../domain/entities/mysql/Client";
-import { User } from "../domain/entities/mysql/User";
 import {
   AddAlertType,
   includesAlertType,
@@ -18,6 +17,7 @@ import {
   AddAlertResponse,
   IAddAlertService,
 } from "./interfaces/IAddAlertService";
+import { resolveActorClient } from "../utils/resolveActorClient";
 
 @injectable()
 export class AddAlertService implements IAddAlertService {
@@ -205,28 +205,7 @@ export class AddAlertService implements IAddAlertService {
   }
 
   private async findActor(userId?: number): Promise<Client | undefined> {
-    if (userId === undefined) return undefined;
-    if (!Number.isSafeInteger(userId) || userId <= 0) {
-      throw new AppError("Invalid user ID", 401);
-    }
-
-    const em = this.em.fork();
-    const authUser = await em.findOne(User, {
-      id: userId,
-      isDeleted: false,
-      status: Status.ACTIVE,
-    });
-    if (!authUser) {
-      throw new AppError("User not found", 401);
-    }
-
-    return (
-      (await em.findOne(Client, {
-        externalId: authUser.externalId,
-        isDeleted: false,
-        status: Status.ACTIVE,
-      })) ?? undefined
-    );
+    return resolveActorClient(this.em, userId);
   }
 
   private toResponse(alert: AddAlert): AddAlertResponse {

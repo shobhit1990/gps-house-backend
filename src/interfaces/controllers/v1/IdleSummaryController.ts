@@ -5,6 +5,7 @@ import { Minutes } from "../../../domain/enums/Minutes";
 import { IIdleSummaryService } from "../../../services/interfaces/IIdleSummaryService";
 import { asyncHandler } from "../../../utils/asyncHandler";
 import { AppError } from "../../../utils/errors";
+import { readIdleSummaryStatuses } from "../../../utils/parseStatusReportQuery";
 import { parseTravelDateTime } from "../../../utils/travelSummary";
 
 @injectable()
@@ -14,7 +15,14 @@ export class IdleSummaryController {
     private readonly idleSummaryService: IIdleSummaryService,
   ) {}
 
-  /** GET /idle-summary-report — Idle Summary Report filters (does not change liveTracking). */
+  /**
+   * GET /idle-summary-report
+   * status is IdleSummaryStatus[] multi-select:
+   *   status=Idle&status=Ignition Off
+   *   status[]=Idle&status[]=Ignition Off
+   *   status=Idle,Ignition Off
+   *   status=["Idle","Ignition Off"]
+   */
   getIdleSummary = asyncHandler(async (req: Request, res: Response) => {
     const fromRaw = readQuery(req, "from") ?? readQuery(req, "startDate");
     const toRaw = readQuery(req, "to") ?? readQuery(req, "endDate");
@@ -27,10 +35,7 @@ export class IdleSummaryController {
     const durationMinutes = parseDurationMinutes(
       readQuery(req, "duration") ?? readQuery(req, "durationMinutes"),
     );
-    // status comes only from IdleSummaryStatus enum: "Ignition Off" | "Idle"
-    const statuses = parseStatuses(
-      readQuery(req, "status") ?? readQuery(req, "statuses"),
-    );
+    const statuses = readIdleSummaryStatuses(req);
 
     const clientId = readQuery(req, "client") ?? readQuery(req, "clientId");
     const transporterId =
@@ -93,26 +98,4 @@ function parseDurationMinutes(raw: string | undefined): number {
     throw new AppError("duration must be a non-negative number of minutes", 400);
   }
   return minutes;
-}
-
-function parseStatuses(raw: string | undefined): IdleSummaryStatus[] | undefined {
-  if (!raw) {
-    return undefined;
-  }
-  const values = Object.values(IdleSummaryStatus) as string[];
-  const parts = raw
-    .split(",")
-    .map((part) => part.trim())
-    .filter(Boolean);
-  if (parts.length === 0) {
-    return undefined;
-  }
-  const invalid = parts.filter((part) => !values.includes(part));
-  if (invalid.length > 0) {
-    throw new AppError(
-      `Invalid status. Use IdleSummaryStatus enum values: ${values.join(", ")}`,
-      400,
-    );
-  }
-  return [...new Set(parts)] as IdleSummaryStatus[];
 }

@@ -215,7 +215,7 @@ export class UserRepository implements IUserRepository {
     );
 
     if (!existing) {
-      throw new AppError("User not found", 404);
+      throw new AppError("Requested user not found", 404);
     }
 
     em.assign(existing, {
@@ -264,7 +264,7 @@ export class UserRepository implements IUserRepository {
     const em = this.em.fork();
     const user = await em.findOne(User, { externalId, isDeleted: false });
     if (!user) {
-      throw new AppError("User not found", 404);
+      throw new AppError("Requested user not found", 404);
     }
 
     user.isDeleted = true;

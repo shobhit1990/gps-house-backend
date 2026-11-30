@@ -16,6 +16,7 @@ import {
 import { IAlertRepository } from "../domain/repositories/mysql/IAlertRepository";
 import { AppError } from "../utils/errors";
 import { Alert } from "../domain/entities/mysql/Alert";
+import { resolveActorClient } from "../utils/resolveActorClient";
 
 @injectable()
 export class AlertService implements IAlertService {
@@ -261,29 +262,7 @@ export class AlertService implements IAlertService {
     em: EntityManager,
     actorUserId?: number,
   ): Promise<Client | undefined> {
-    if (actorUserId === undefined) {
-      return undefined;
-    }
-    if (!Number.isSafeInteger(actorUserId) || actorUserId <= 0) {
-      throw new AppError("Invalid user ID", 401);
-    }
-
-    const authUser = await em.findOne(User, {
-      id: actorUserId,
-      isDeleted: false,
-      status: Status.ACTIVE,
-    });
-    if (!authUser) {
-      throw new AppError("User not found", 401);
-    }
-
-    return (
-      (await em.findOne(Client, {
-        externalId: authUser.externalId,
-        isDeleted: false,
-        status: Status.ACTIVE,
-      })) ?? undefined
-    );
+    return resolveActorClient(em, actorUserId);
   }
 
   private getAssignedTargetId(alert: Alert): string {

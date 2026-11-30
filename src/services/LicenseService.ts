@@ -3,11 +3,10 @@ import { inject, injectable } from "tsyringe";
 import { CreateLicenseDto, UpdateLicenseDto } from "../domain/dto/LicenseDto";
 import { Client } from "../domain/entities/mysql/Client";
 import { License } from "../domain/entities/mysql/License";
-import { User } from "../domain/entities/mysql/User";
-import { Status } from "../domain/enums/status";
 import { ILicenseRepository } from "../domain/repositories/mysql/ILicenseRepository";
 import { AppError } from "../utils/errors";
 import { ILicenseService, LicenseResponse } from "./interfaces/ILicenseService";
+import { resolveActorClientByExternalId } from "../utils/resolveActorClient";
 
 @injectable()
 export class LicenseService implements ILicenseService {
@@ -71,28 +70,7 @@ export class LicenseService implements ILicenseService {
   private async findActor(
     userExternalId?: string,
   ): Promise<Client | undefined> {
-    if (userExternalId === undefined) return undefined;
-    if (typeof userExternalId !== "string" || !userExternalId.trim()) {
-      throw new AppError("Invalid user ID", 401);
-    }
-
-    const em = this.em.fork();
-    const user = await em.findOne(User, {
-      externalId: userExternalId,
-      isDeleted: false,
-      status: Status.ACTIVE,
-    });
-    if (!user) {
-      throw new AppError("User not found", 401);
-    }
-
-    // Admin/users may exist without a Client row; createdBy/updatedBy stay unset.
-    const actor = await em.findOne(Client, {
-      externalId: user.externalId,
-      isDeleted: false,
-      status: Status.ACTIVE,
-    });
-    return actor ?? undefined;
+    return resolveActorClientByExternalId(this.em, userExternalId);
   }
 
   private toResponse(license: License): LicenseResponse {

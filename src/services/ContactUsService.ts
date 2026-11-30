@@ -6,7 +6,6 @@ import {
 } from "../domain/dto/ContactUsDto";
 import { ContactUs } from "../domain/entities/mysql/ContactUs";
 import { Client } from "../domain/entities/mysql/Client";
-import { User } from "../domain/entities/mysql/User";
 import { Status } from "../domain/enums/status";
 import { IContactUsRepository } from "../domain/repositories/mysql/IContactUsRepository";
 import { AppError } from "../utils/errors";
@@ -14,6 +13,7 @@ import {
   ContactUsResponse,
   IContactUsService,
 } from "./interfaces/IContactUsService";
+import { resolveActorClient } from "../utils/resolveActorClient";
 
 @injectable()
 export class ContactUsService implements IContactUsService {
@@ -90,28 +90,7 @@ export class ContactUsService implements IContactUsService {
   }
 
   private async findActor(userId?: number): Promise<Client | undefined> {
-    if (userId === undefined) return undefined;
-    if (!Number.isSafeInteger(userId) || userId <= 0) {
-      throw new AppError("Invalid user ID", 401);
-    }
-
-    const em = this.em.fork();
-    const authUser = await em.findOne(User, {
-      id: userId,
-      isDeleted: false,
-      status: Status.ACTIVE,
-    });
-    if (!authUser) {
-      throw new AppError("User not found", 401);
-    }
-
-    return (
-      (await em.findOne(Client, {
-        externalId: authUser.externalId,
-        isDeleted: false,
-        status: Status.ACTIVE,
-      })) ?? undefined
-    );
+    return resolveActorClient(this.em, userId);
   }
 
   private toResponse(contactUs: ContactUs): ContactUsResponse {

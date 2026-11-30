@@ -32,6 +32,7 @@ import {
   UserLoginOptions,
   UserLoginResult,
 } from "./interfaces/IUserService";
+import { resolveActorClient } from "../utils/resolveActorClient";
 
 const DEFAULT_LOGIN_MENU_TYPES: MenuType[] = [MenuType.Web, MenuType.Both];
 
@@ -53,7 +54,7 @@ export class UserService implements IUserService {
   async getUserById(externalId: string): Promise<User> {
     const user = await this.userRepository.getUserById(externalId);
     if (!user) {
-      throw new AppError("User not found", 404);
+      throw new AppError("Requested user not found", 404);
     }
     return user;
   }
@@ -565,28 +566,7 @@ export class UserService implements IUserService {
    * externalId. Platform admins have no client row — createdBy/updatedBy stay unset.
    */
   private async findActor(userId?: number): Promise<Client | undefined> {
-    if (userId === undefined) return undefined;
-    if (!Number.isSafeInteger(userId) || userId <= 0) {
-      throw new AppError("Invalid user ID", 401);
-    }
-
-    const em = this.em.fork();
-    const authUser = await em.findOne(User, {
-      id: userId,
-      isDeleted: false,
-      status: Status.ACTIVE,
-    });
-    if (!authUser) {
-      throw new AppError("User not found", 401);
-    }
-
-    return (
-      (await em.findOne(Client, {
-        externalId: authUser.externalId,
-        isDeleted: false,
-        status: Status.ACTIVE,
-      })) ?? undefined
-    );
+    return resolveActorClient(this.em, userId);
   }
 
   private duplicateFieldError(field: string, message: string): AppError {

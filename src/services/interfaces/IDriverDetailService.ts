@@ -8,6 +8,7 @@ export interface DriverDetailResponse {
   id: string;
   client: { id: string; name: string | null; companyName: string };
   transporter: { id: string; name: string | null; companyName: string } | null;
+  vehicle: { id: string; vehicle: string } | null;
   firstName: string;
   lastName: string;
   deviceId: string | null;

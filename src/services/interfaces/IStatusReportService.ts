@@ -6,6 +6,7 @@ export type StatusReportQuery = {
   transporterId?: string;
   vehicleId?: string;
   search?: string;
+  /** Multi-select VehicleStatus filter; omit to include all statuses. */
   statuses?: VehicleStatus[];
   from: Date;
   to: Date;

@@ -41,6 +41,11 @@ class DriverDetailFields {
   @Transform(trimString)
   transporter?: string | null;
 
+  @IsOptional()
+  @IsString()
+  @Transform(trimString)
+  vehicle?: string | null;
+
   @ValidateIf((_object, value) => value !== undefined && value !== null)
   @IsString()
   @Transform(trimString)

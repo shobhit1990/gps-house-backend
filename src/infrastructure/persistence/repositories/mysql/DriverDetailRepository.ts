@@ -1,5 +1,6 @@
 import { EntityManager } from "@mikro-orm/mysql";
 import { injectable } from "tsyringe";
+import { AddVehicle } from "../../../../domain/entities/mysql/AddVehicle";
 import { Client } from "../../../../domain/entities/mysql/Client";
 import { DriverDetail } from "../../../../domain/entities/mysql/DriverDetail";
 import { Geofence } from "../../../../domain/entities/mysql/Geofence";
@@ -11,6 +12,7 @@ import { AppError } from "../../../../utils/errors";
 const populate = [
   "client",
   "transporter",
+  "vehicle",
   "licenseToDrive",
   "geofences",
 ] as const;
@@ -44,6 +46,9 @@ export class DriverDetailRepository implements IDriverDetailRepository {
         driverDetail.transporter.id,
       );
     }
+    driverDetail.vehicle = driverDetail.vehicle
+      ? em.getReference(AddVehicle, driverDetail.vehicle.id)
+      : null;
     if (driverDetail.createdBy) {
       driverDetail.createdBy = em.getReference(
         Client,
@@ -86,6 +91,9 @@ export class DriverDetailRepository implements IDriverDetailRepository {
             driverDetail.transporter.id,
           );
         }
+        driverDetail.vehicle = driverDetail.vehicle
+          ? transactionalEm.getReference(AddVehicle, driverDetail.vehicle.id)
+          : null;
         if (driverDetail.createdBy) {
           driverDetail.createdBy = transactionalEm.getReference(
             Client,
@@ -127,6 +135,9 @@ export class DriverDetailRepository implements IDriverDetailRepository {
     existing.transporter = driverDetail.transporter
       ? em.getReference(Transporter, driverDetail.transporter.id)
       : undefined;
+    existing.vehicle = driverDetail.vehicle
+      ? em.getReference(AddVehicle, driverDetail.vehicle.id)
+      : null;
     existing.licenseToDrive.set(
       driverDetail.licenseToDrive
         .getItems()

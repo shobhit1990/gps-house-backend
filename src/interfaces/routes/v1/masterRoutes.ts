@@ -95,6 +95,8 @@ router.get(
   masterController.getMasterIdleSummaryStatusList,
 );
 
+router.get("/vehicleStatus", masterController.getMasterVehicleStatusList);
+
 router.get("/alertOperation", masterController.getMasterAlertOperationList);
 
 router.get("/addAlertType", masterController.getMasterAddAlertTypeList);
