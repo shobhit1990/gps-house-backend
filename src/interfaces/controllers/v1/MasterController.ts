@@ -29,6 +29,8 @@ import { GeofenceRestrictionType } from "../../../domain/enums/GeofenceRestricti
 import { TripRestrictionType } from "../../../domain/enums/TripRestrictionType";
 import { Status } from "../../../domain/enums/status";
 import { VehicleStatus } from "../../../domain/enums/VehicleStatus";
+import { ExpenseReportType } from "../../../domain/enums/ExpenseReportType";
+import { IDriverDetailService } from "../../../services/interfaces/IDriverDetailService";
 
 @injectable()
 export class MasterController {
@@ -86,6 +88,9 @@ export class MasterController {
 
     @inject("ILicenseService")
     private readonly licenseService: ILicenseService,
+
+    @inject("IDriverDetailService")
+    private readonly driverDetailService: IDriverDetailService,
   ) {}
 
   getMasterOwnerList = asyncHandler(
@@ -225,6 +230,63 @@ export class MasterController {
       });
     },
   );
+
+  /** Expense Report filter dropdown — Vehicle Wise / Driver Wise / Trip Wise / General Wise. */
+  getMasterExpenseReportTypeList = asyncHandler(
+    async (_req: Request, res: Response) => {
+      const typeList = Object.values(ExpenseReportType).map((value) => ({
+        id: value,
+        label: value,
+        value,
+      }));
+      res.status(200).json({
+        data: typeList,
+        message: "Expense report type list fetched successfully",
+      });
+    },
+  );
+
+  /**
+   * Expense Report secondary dropdown when type = DriverWise.
+   * Optional ?client=&transporter= to narrow the list.
+   */
+  getMasterDriverList = asyncHandler(async (req: Request, res: Response) => {
+    const clientExternalId = this.parseOptionalQueryString(
+      req.query.client,
+      "client",
+    );
+    const transporterExternalId = this.parseOptionalQueryString(
+      req.query.transporter,
+      "transporter",
+    );
+    const driverList = await this.driverDetailService.getDriverDetails();
+    const active = this.onlyActive(driverList).filter((driver) => {
+      if (clientExternalId && driver.client?.id !== clientExternalId) {
+        return false;
+      }
+      if (
+        transporterExternalId &&
+        driver.transporter?.id !== transporterExternalId
+      ) {
+        return false;
+      }
+      return true;
+    });
+
+    res.status(200).json({
+      data: active.map((driver) => ({
+        id: driver.id,
+        firstName: driver.firstName,
+        lastName: driver.lastName,
+        name: `${driver.firstName} ${driver.lastName}`.trim(),
+        phoneNumber: driver.phoneNumber ?? null,
+        client: driver.client,
+        transporter: driver.transporter,
+        status: driver.status ?? null,
+      })),
+      message: "Driver list fetched successfully",
+    });
+  });
 
   getMasterRoleList = asyncHandler(async (req: Request, res: Response) => {
     const roleList = await this.roleService.getRole();

@@ -52,6 +52,7 @@ import { registerVehicleGpsDependencies } from "./mysql/vehicleGps-container";
 import { registerSimTrackingDependencies } from "./mysql/simTracking-container";
 import { registerRegisterMobileReportDependencies } from "./mysql/registerMobileReport-container";
 import { registerPoiReportDependencies } from "./mysql/poiReport-container";
+import { registerExpenseReportDependencies } from "./mysql/expenseReport-container";
 import { container } from "tsyringe";
 import { IVehicleGpsDeviceResolver } from "../../services/interfaces/IVehicleGpsDeviceResolver";
 import { IVehicleGpsQueue } from "../../services/interfaces/IVehicleGpsQueue";
@@ -105,6 +106,7 @@ export async function initializeApp() {
     registerSimTrackingDependencies();
     registerRegisterMobileReportDependencies();
     registerPoiReportDependencies();
+    registerExpenseReportDependencies();
 
     const orm = await initializeORM();
 

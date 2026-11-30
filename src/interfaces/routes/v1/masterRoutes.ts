@@ -63,6 +63,13 @@ router.get(
 );
 
 router.get(
+  "/expenseReportType",
+  masterController.getMasterExpenseReportTypeList,
+);
+
+router.get("/driver", masterController.getMasterDriverList);
+
+router.get(
   "/role",
   //   authorize(MenuName.User, PermissionAction.View),
   masterController.getMasterRoleList,

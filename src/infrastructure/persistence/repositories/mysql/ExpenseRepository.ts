@@ -1,4 +1,4 @@
-import { EntityManager } from "@mikro-orm/mysql";
+import { EntityManager, FilterQuery } from "@mikro-orm/mysql";
 import { injectable } from "tsyringe";
 import { Expense } from "../../../../domain/entities/mysql/Expense";
 import { AddVehicle } from "../../../../domain/entities/mysql/AddVehicle";
@@ -6,7 +6,11 @@ import { Client } from "../../../../domain/entities/mysql/Client";
 import { DriverDetail } from "../../../../domain/entities/mysql/DriverDetail";
 import { ExpenseType } from "../../../../domain/entities/mysql/ExpenseType";
 import { Transporter } from "../../../../domain/entities/mysql/Transporter";
-import { IExpenseRepository } from "../../../../domain/repositories/mysql/IExpenseRepository";
+import {
+  ExpenseReportFilter,
+  IExpenseRepository,
+} from "../../../../domain/repositories/mysql/IExpenseRepository";
+import { ExpenseFor } from "../../../../domain/enums/ExpenseFor";
 import { AppError } from "../../../../utils/errors";
 
 const populate = [
@@ -56,6 +60,62 @@ export class ExpenseRepository implements IExpenseRepository {
         { externalId, isDeleted: false },
         { populate: [...populate] },
       );
+  }
+
+  async findForReport(filter: ExpenseReportFilter): Promise<Expense[]> {
+    const where: FilterQuery<Expense> = {
+      isDeleted: false,
+      expenseDate: { $gte: filter.from, $lte: filter.to },
+    };
+
+    if (filter.clientExternalId) {
+      where.client = { externalId: filter.clientExternalId, isDeleted: false };
+    }
+    if (filter.transporterExternalId) {
+      where.transporter = {
+        externalId: filter.transporterExternalId,
+        isDeleted: false,
+      };
+    }
+    if (filter.vehicleExternalId) {
+      where.vehicle = {
+        externalId: filter.vehicleExternalId,
+        isDeleted: false,
+      };
+    }
+    if (filter.driverExternalId) {
+      where.driver = {
+        externalId: filter.driverExternalId,
+        isDeleted: false,
+      };
+    }
+
+    // Vehicle/Driver wise report modes also pin expenseFor on the record
+    if (
+      filter.expenseFor === ExpenseFor.VEHICLE_WISE ||
+      filter.expenseFor === ExpenseFor.DRIVER_WISE
+    ) {
+      where.expenseFor = filter.expenseFor;
+    }
+
+    if (filter.search?.trim()) {
+      const term = `%${filter.search.trim()}%`;
+      where.$or = [
+        { expenseName: { $like: term } },
+        { description: { $like: term } },
+        { supplier: { $like: term } },
+        { buyer: { $like: term } },
+        { expenseType: { expenseName: { $like: term } } },
+        { vehicle: { vehicle: { $like: term } } },
+        { driver: { firstName: { $like: term } } },
+        { driver: { lastName: { $like: term } } },
+      ];
+    }
+
+    return this.em.fork().find(Expense, where, {
+      orderBy: { expenseDate: "DESC", id: "DESC" },
+      populate: [...populate],
+    });
   }
 
   async createExpense(expense: Expense): Promise<Expense> {
