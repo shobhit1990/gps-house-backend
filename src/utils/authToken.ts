@@ -3,8 +3,8 @@ import jwt, { type SignOptions } from "jsonwebtoken";
 import { User } from "../domain/entities/mysql/User";
 import { AppError } from "./errors";
 
-const DEFAULT_ACCESS_TOKEN_EXPIRY = "30m";
-const DEFAULT_REFRESH_TOKEN_EXPIRY = "7d";
+const DEFAULT_ACCESS_TOKEN_EXPIRY = "1d";
+const DEFAULT_REFRESH_TOKEN_EXPIRY = "90d";
 
 const DURATION_MS: Record<string, number> = {
   ms: 1,

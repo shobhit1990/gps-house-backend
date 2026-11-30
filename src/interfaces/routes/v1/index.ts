@@ -53,6 +53,7 @@ import rideReportRoutes from "./rideReportRoutes";
 import registerMobileReportRoutes from "./registerMobileReportRoutes";
 import poiReportRoutes from "./poiReportRoutes";
 import geofenceReportRoutes from "./geofenceReportRoutes";
+import expenseReportRoutes from "./expenseReportRoutes";
 import authRoutes from "./authRoutes";
 import { authenticateUser } from "../../middlewares/userAuthentication";
 import driverAssignmentRoutes from "./driverAssignmentRoutes";
@@ -119,6 +120,7 @@ router.use(
 );
 router.use("/poi-report", authenticateUser, poiReportRoutes);
 router.use("/geofence-report", authenticateUser, geofenceReportRoutes);
+router.use("/expense-report", authenticateUser, expenseReportRoutes);
 router.use("/driver-assignment", authenticateUser, driverAssignmentRoutes);
 router.use("/auth", authRoutes);
 
