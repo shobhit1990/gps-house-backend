@@ -7,6 +7,7 @@ export type IdleSummaryQuery = {
   vehicleId?: string;
   search?: string;
   durationMinutes: number;
+  /** Multi-select IdleSummaryStatus filter; omit to include both statuses. */
   statuses?: IdleSummaryStatus[];
   from: Date;
   to: Date;

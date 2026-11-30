@@ -11,6 +11,7 @@ import {
 import { Exclude } from "class-transformer";
 import { v4 as uuidv4 } from "uuid";
 import { Status } from "../../enums/status";
+import { AddVehicle } from "./AddVehicle";
 import { Client } from "./Client";
 import { Geofence } from "./Geofence";
 import { License } from "./License";
@@ -31,6 +32,9 @@ export class DriverDetail {
 
   @ManyToOne(() => Transporter, { nullable: true })
   transporter?: Transporter;
+
+  @ManyToOne(() => AddVehicle, { fieldName: "vehicle", nullable: true })
+  vehicle?: AddVehicle | null;
 
   @Property({ nullable: false })
   firstName!: string;

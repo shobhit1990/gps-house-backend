@@ -14,6 +14,7 @@ import {
   DeviceResponse,
   IDeviceService,
 } from "./interfaces/IDeviceService";
+import { resolveActorClient } from "../utils/resolveActorClient";
 
 @injectable()
 export class DeviceService implements IDeviceService {
@@ -178,17 +179,7 @@ export class DeviceService implements IDeviceService {
   }
 
   private async findActor(userId?: number): Promise<Client | undefined> {
-    if (userId === undefined) return undefined;
-    if (!Number.isSafeInteger(userId) || userId <= 0) {
-      throw new AppError("Invalid user ID", 401);
-    }
-    const actor = await this.em.fork().findOne(Client, {
-      id: userId,
-      isDeleted: false,
-      status: Status.ACTIVE,
-    });
-    if (!actor) throw new AppError("User not found", 401);
-    return actor;
+    return resolveActorClient(this.em, userId);
   }
 
   private toResponse(device: Device): DeviceResponse {

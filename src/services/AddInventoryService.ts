@@ -12,7 +12,6 @@ import {
 import { FormError } from "../domain/dto/FormError";
 import { AddInventory } from "../domain/entities/mysql/AddInventory";
 import { Client } from "../domain/entities/mysql/Client";
-import { User } from "../domain/entities/mysql/User";
 import { DeviceType } from "../domain/entities/mysql/DeviceType";
 import { Technician } from "../domain/entities/mysql/Technician";
 import { AssignType } from "../domain/enums/AssignType";
@@ -36,6 +35,7 @@ import {
   AddInventoryResponse,
   IAddInventoryService,
 } from "./interfaces/IAddInventoryService";
+import { resolveActorClient } from "../utils/resolveActorClient";
 
 const ADD_INVENTORY_EXCEL_COLUMNS = [
   "inventoryType",
@@ -840,28 +840,7 @@ export class AddInventoryService implements IAddInventoryService {
    * externalId. Platform admins have no client row — createdBy/updatedBy stay unset.
    */
   private async findActor(userId?: number): Promise<Client | undefined> {
-    if (userId === undefined) return undefined;
-    if (!Number.isSafeInteger(userId) || userId <= 0) {
-      throw new AppError("Invalid user ID", 401);
-    }
-
-    const em = this.em.fork();
-    const authUser = await em.findOne(User, {
-      id: userId,
-      isDeleted: false,
-      status: Status.ACTIVE,
-    });
-    if (!authUser) {
-      throw new AppError("User not found", 401);
-    }
-
-    return (
-      (await em.findOne(Client, {
-        externalId: authUser.externalId,
-        isDeleted: false,
-        status: Status.ACTIVE,
-      })) ?? undefined
-    );
+    return resolveActorClient(this.em, userId);
   }
 
   private async assertImeiUnique(

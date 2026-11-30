@@ -7,7 +7,6 @@ import {
 import { Client } from "../domain/entities/mysql/Client";
 import { CustomAlert } from "../domain/entities/mysql/CustomAlert";
 import { SensorMaster } from "../domain/entities/mysql/SensorMaster";
-import { User } from "../domain/entities/mysql/User";
 import { Status } from "../domain/enums/status";
 import { ICustomAlertRepository } from "../domain/repositories/mysql/ICustomAlertRepository";
 import { AppError } from "../utils/errors";
@@ -15,6 +14,7 @@ import {
   CustomAlertResponse,
   ICustomAlertService,
 } from "./interfaces/ICustomAlertService";
+import { resolveActorClient } from "../utils/resolveActorClient";
 
 @injectable()
 export class CustomAlertService implements ICustomAlertService {
@@ -189,28 +189,7 @@ export class CustomAlertService implements ICustomAlertService {
   }
 
   private async findActor(userId?: number): Promise<Client | undefined> {
-    if (userId === undefined) return undefined;
-    if (!Number.isSafeInteger(userId) || userId <= 0) {
-      throw new AppError("Invalid user ID", 401);
-    }
-
-    const em = this.em.fork();
-    const authUser = await em.findOne(User, {
-      id: userId,
-      isDeleted: false,
-      status: Status.ACTIVE,
-    });
-    if (!authUser) {
-      throw new AppError("User not found", 401);
-    }
-
-    return (
-      (await em.findOne(Client, {
-        externalId: authUser.externalId,
-        isDeleted: false,
-        status: Status.ACTIVE,
-      })) ?? undefined
-    );
+    return resolveActorClient(this.em, userId);
   }
 
   private toResponse(alert: CustomAlert): CustomAlertResponse {

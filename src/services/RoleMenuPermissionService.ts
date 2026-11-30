@@ -3,11 +3,9 @@ import { inject, injectable } from "tsyringe";
 import { FormError } from "../domain/dto/FormError";
 import { UpdateRoleMenuPermissionDto } from "../domain/dto/RoleMenuPermissionDto";
 import { Client } from "../domain/entities/mysql/Client";
-import { User } from "../domain/entities/mysql/User";
 import { MenuItem } from "../domain/entities/mysql/MenuItem";
 import { Role } from "../domain/entities/mysql/Role";
 import { RoleMenuPermission } from "../domain/entities/mysql/RoleMenuPermission";
-import { Status } from "../domain/enums/status";
 import { IRoleMenuPermissionRepository } from "../domain/repositories/mysql/IRoleMenuPermissionRepository";
 import { syncUserMenuPermissionsFromRolePermission } from "../utils/defaultMenuPermissions";
 import { AppError } from "../utils/errors";
@@ -17,6 +15,7 @@ import {
   RoleMenuPermissionListResult,
   RoleMenuPermissionResponse,
 } from "./interfaces/IRoleMenuPermissionService";
+import { resolveActorClient } from "../utils/resolveActorClient";
 
 @injectable()
 export class RoleMenuPermissionService implements IRoleMenuPermissionService {
@@ -177,28 +176,7 @@ export class RoleMenuPermissionService implements IRoleMenuPermissionService {
    * externalId. Platform admins have no client row — createdBy/updatedBy stay unset.
    */
   private async findActor(userId?: number): Promise<Client | undefined> {
-    if (userId === undefined) return undefined;
-    if (!Number.isSafeInteger(userId) || userId <= 0) {
-      throw new AppError("Invalid user ID", 401);
-    }
-
-    const em = this.em.fork();
-    const authUser = await em.findOne(User, {
-      id: userId,
-      isDeleted: false,
-      status: Status.ACTIVE,
-    });
-    if (!authUser) {
-      throw new AppError("User not found", 401);
-    }
-
-    return (
-      (await em.findOne(Client, {
-        externalId: authUser.externalId,
-        isDeleted: false,
-        status: Status.ACTIVE,
-      })) ?? undefined
-    );
+    return resolveActorClient(this.em, userId);
   }
 
   private toResponse(

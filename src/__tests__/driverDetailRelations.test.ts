@@ -6,6 +6,7 @@ import {
   CreateDriverDetailDto,
   UpdateDriverDetailDto,
 } from "../domain/dto/DriverDetailDto";
+import { AddVehicle } from "../domain/entities/mysql/AddVehicle";
 import { Client } from "../domain/entities/mysql/Client";
 import { DriverDetail } from "../domain/entities/mysql/DriverDetail";
 import { Geofence } from "../domain/entities/mysql/Geofence";
@@ -56,6 +57,14 @@ const makeGeofence = (externalId: string) =>
     name: externalId,
   });
 
+const makeVehicle = (externalId: string, vehicleNumber = externalId) =>
+  Object.assign(new AddVehicle(), {
+    id: Number(externalId.replace("vehicle-", "")),
+    externalId,
+    vehicle: vehicleNumber,
+    isDeleted: false,
+  });
+
 const makeDriverDetail = () => {
   const detail = Object.assign(new DriverDetail(), {
     id: 1,
@@ -70,18 +79,37 @@ const makeDriverDetail = () => {
 function makeService() {
   const licenses = ["license-1", "license-2"].map(makeLicense);
   const geofences = ["geofence-1", "geofence-2"].map(makeGeofence);
+  const vehicles = [
+    makeVehicle("vehicle-1", "MH12AB1234"),
+    makeVehicle("vehicle-2", "MH14CD5678"),
+  ];
   const detail = makeDriverDetail();
   detail.licenseToDrive.set([licenses[0]]);
   detail.geofences.set([geofences[0]]);
+  detail.vehicle = vehicles[0];
 
   const em = {
     fork: () => ({
-      findOne: jest.fn(async (entity: unknown) =>
-        entity === Client ? client : null,
-      ),
+      findOne: jest.fn(async (entity: unknown, where: Record<string, unknown>) => {
+        if (entity === Client) return client;
+        if (entity === AddVehicle) {
+          return (
+            vehicles.find(
+              (vehicle) =>
+                vehicle.externalId === where.externalId && !vehicle.isDeleted,
+            ) ?? null
+          );
+        }
+        return null;
+      }),
       find: jest.fn(
         async (entity: unknown, where: { externalId: { $in: string[] } }) => {
-          const available = entity === License ? licenses : geofences;
+          const available =
+            entity === License
+              ? licenses
+              : entity === Geofence
+                ? geofences
+                : [];
           return available.filter((record) =>
             where.externalId.$in.includes(record.externalId),
           );
@@ -102,6 +130,7 @@ function makeService() {
     service: new DriverDetailService(repository, em),
     repository,
     detail,
+    vehicles,
   };
 }
 
@@ -200,6 +229,88 @@ describe("DriverDetail ManyToMany relation inputs", () => {
     expect(
       (await validate(emptyName)).map(({ property }) => property),
     ).toContain("firstName");
+  });
+
+  test("driver detail response includes vehicle from vehicle master", async () => {
+    const { service, vehicles } = makeService();
+
+    const [response] = await service.getDriverDetails();
+
+    expect(response.vehicle).toEqual({
+      id: vehicles[0].externalId,
+      vehicle: vehicles[0].vehicle,
+    });
+  });
+
+  test("driver detail response omits soft-deleted vehicle", async () => {
+    const { service, detail, vehicles } = makeService();
+    detail.vehicle = Object.assign(vehicles[0], { isDeleted: true });
+
+    const [response] = await service.getDriverDetails();
+
+    expect(response.vehicle).toBeNull();
+  });
+
+  test("create and update resolve vehicle by externalId", async () => {
+    const { service, repository, vehicles } = makeService();
+
+    const created = await service.createDriverDetail(
+      plainToInstance(CreateDriverDetailDto, {
+        client: "client-id",
+        firstName: "Test",
+        lastName: "Driver",
+        vehicle: "vehicle-2",
+      }),
+    );
+    expect(created.vehicle).toEqual({
+      id: vehicles[1].externalId,
+      vehicle: vehicles[1].vehicle,
+    });
+    expect(repository.createDriverDetail).toHaveBeenCalledWith(
+      expect.objectContaining({ vehicle: vehicles[1] }),
+    );
+
+    const updated = await service.updateDriverDetail(
+      "driver-id",
+      plainToInstance(UpdateDriverDetailDto, { vehicle: "vehicle-1" }),
+    );
+    expect(updated.vehicle).toEqual({
+      id: vehicles[0].externalId,
+      vehicle: vehicles[0].vehicle,
+    });
+    expect(repository.updateDriverDetail).toHaveBeenCalledWith(
+      expect.objectContaining({ vehicle: vehicles[0] }),
+    );
+  });
+
+  test("update clears vehicle when null is sent", async () => {
+    const { service, repository, detail } = makeService();
+
+    const result = await service.updateDriverDetail(
+      "driver-id",
+      plainToInstance(UpdateDriverDetailDto, { vehicle: null }),
+    );
+
+    expect(detail.vehicle).toBeNull();
+    expect(result.vehicle).toBeNull();
+    expect(repository.updateDriverDetail).toHaveBeenCalledWith(
+      expect.objectContaining({ vehicle: null }),
+    );
+  });
+
+  test("create rejects unknown vehicle with HTTP 404", async () => {
+    const { service } = makeService();
+
+    await expect(
+      service.createDriverDetail(
+        plainToInstance(CreateDriverDetailDto, {
+          client: "client-id",
+          firstName: "Test",
+          lastName: "Driver",
+          vehicle: "unknown-vehicle",
+        }),
+      ),
+    ).rejects.toMatchObject({ statusCode: 404 });
   });
 
   test("driver detail response omits soft-deleted licenses", async () => {

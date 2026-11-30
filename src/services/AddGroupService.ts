@@ -7,7 +7,6 @@ import {
 import { AddGroup } from "../domain/entities/mysql/AddGroup";
 import { AddVehicle } from "../domain/entities/mysql/AddVehicle";
 import { Client } from "../domain/entities/mysql/Client";
-import { User } from "../domain/entities/mysql/User";
 import { Transporter } from "../domain/entities/mysql/Transporter";
 import { Status } from "../domain/enums/status";
 import { Type } from "../domain/enums/Type";
@@ -17,6 +16,7 @@ import {
   AddGroupResponse,
   IAddGroupService,
 } from "./interfaces/IAddGroupService";
+import { resolveActorClient } from "../utils/resolveActorClient";
 
 @injectable()
 export class AddGroupService implements IAddGroupService {
@@ -191,28 +191,7 @@ export class AddGroupService implements IAddGroupService {
    * externalId. Platform admins have no client row — createdBy/updatedBy stay unset.
    */
   private async findActor(userId?: number): Promise<Client | undefined> {
-    if (userId === undefined) return undefined;
-    if (!Number.isSafeInteger(userId) || userId <= 0) {
-      throw new AppError("Invalid user ID", 401);
-    }
-
-    const em = this.em.fork();
-    const authUser = await em.findOne(User, {
-      id: userId,
-      isDeleted: false,
-      status: Status.ACTIVE,
-    });
-    if (!authUser) {
-      throw new AppError("User not found", 401);
-    }
-
-    return (
-      (await em.findOne(Client, {
-        externalId: authUser.externalId,
-        isDeleted: false,
-        status: Status.ACTIVE,
-      })) ?? undefined
-    );
+    return resolveActorClient(this.em, userId);
   }
 
   private toResponse(addGroup: AddGroup): AddGroupResponse {

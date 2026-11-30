@@ -9,12 +9,12 @@ import {
   CreateDriverDetailDto,
   UpdateDriverDetailDto,
 } from "../domain/dto/DriverDetailDto";
+import { AddVehicle } from "../domain/entities/mysql/AddVehicle";
 import { Client } from "../domain/entities/mysql/Client";
 import { DriverDetail } from "../domain/entities/mysql/DriverDetail";
 import { Geofence } from "../domain/entities/mysql/Geofence";
 import { License } from "../domain/entities/mysql/License";
 import { Transporter } from "../domain/entities/mysql/Transporter";
-import { User } from "../domain/entities/mysql/User";
 import { Status } from "../domain/enums/status";
 import { IDriverDetailRepository } from "../domain/repositories/mysql/IDriverDetailRepository";
 import { AppError } from "../utils/errors";
@@ -33,10 +33,12 @@ import {
   DriverDetailResponse,
   IDriverDetailService,
 } from "./interfaces/IDriverDetailService";
+import { resolveActorClientByExternalId } from "../utils/resolveActorClient";
 
 const DRIVER_DETAIL_EXCEL_COLUMNS = [
   "firstName",
   "lastName",
+  "vehicle",
   "deviceId",
   "dateOfJoining",
   "dateOfLeaving",
@@ -95,6 +97,7 @@ const arrayExcelColumns = new Set<string>(["licenseToDrive", "geofences"]);
 const stringExcelColumns = new Set([
   "firstName",
   "lastName",
+  "vehicle",
   "deviceId",
   "phoneNumber",
   "licenseNumber",
@@ -113,6 +116,7 @@ interface ParsedBulkRow {
   dto: UpdateDriverDetailDto;
   firstName: string;
   lastName: string;
+  vehicleKey?: string;
   licenseToDriveKeys: string[];
   geofenceKeys: string[];
 }
@@ -142,6 +146,7 @@ export class DriverDetailService implements IDriverDetailService {
           : "",
         record.firstName,
         record.lastName,
+        record.vehicle?.vehicle ?? "",
         record.deviceId ?? "",
         this.toExportDate(record.dateOfJoining),
         this.toExportDate(record.dateOfLeaving),
@@ -389,6 +394,7 @@ export class DriverDetailService implements IDriverDetailService {
       const record: Record<string, unknown> = {};
       let licenseToDriveKeys: string[] = [];
       let geofenceKeys: string[] = [];
+      let vehicleKey: string | undefined;
 
       for (const column of DRIVER_DETAIL_EXCEL_COLUMNS) {
         const index = headerIndexes.get(column);
@@ -433,6 +439,13 @@ export class DriverDetailService implements IDriverDetailService {
           });
         } else {
           record[column] = normalized.value;
+          if (
+            column === "vehicle" &&
+            typeof normalized.value === "string" &&
+            normalized.value.trim()
+          ) {
+            vehicleKey = normalized.value.trim();
+          }
         }
       }
 
@@ -478,6 +491,7 @@ export class DriverDetailService implements IDriverDetailService {
           dto,
           firstName,
           lastName,
+          vehicleKey,
           licenseToDriveKeys,
           geofenceKeys,
         });
@@ -523,7 +537,14 @@ export class DriverDetailService implements IDriverDetailService {
     const geofenceKeys = [
       ...new Set(parsedRows.flatMap((row) => row.geofenceKeys)),
     ];
-    const [licenses, geofences] = await Promise.all([
+    const vehicleKeys = [
+      ...new Set(
+        parsedRows
+          .map((row) => row.vehicleKey)
+          .filter((key): key is string => Boolean(key)),
+      ),
+    ];
+    const [licenses, geofences, vehicles] = await Promise.all([
       licenseKeys.length
         ? em.find(License, {
             isDeleted: false,
@@ -542,6 +563,15 @@ export class DriverDetailService implements IDriverDetailService {
             ],
           })
         : Promise.resolve([] as Geofence[]),
+      vehicleKeys.length
+        ? em.find(AddVehicle, {
+            isDeleted: false,
+            $or: [
+              { externalId: { $in: vehicleKeys } },
+              { vehicle: { $in: vehicleKeys } },
+            ],
+          })
+        : Promise.resolve([] as AddVehicle[]),
     ]);
 
     const licensesByKey = new Map<string, License>();
@@ -553,6 +583,11 @@ export class DriverDetailService implements IDriverDetailService {
     for (const geofence of geofences) {
       geofencesByKey.set(geofence.externalId.toLowerCase(), geofence);
       geofencesByKey.set(geofence.name.trim().toLowerCase(), geofence);
+    }
+    const vehiclesByKey = new Map<string, AddVehicle>();
+    for (const vehicle of vehicles) {
+      vehiclesByKey.set(vehicle.externalId.toLowerCase(), vehicle);
+      vehiclesByKey.set(vehicle.vehicle.trim().toLowerCase(), vehicle);
     }
 
     const details: DriverDetail[] = [];
@@ -593,11 +628,27 @@ export class DriverDetailService implements IDriverDetailService {
           rowGeofences.push(geofence);
         }
       }
+
+      let rowVehicle: AddVehicle | null = null;
+      if (parsedRow.vehicleKey) {
+        const vehicle = vehiclesByKey.get(parsedRow.vehicleKey.toLowerCase());
+        if (!vehicle) {
+          errors.push({
+            row: parsedRow.row,
+            column: "vehicle",
+            message: `Vehicle "${parsedRow.vehicleKey}" was not found or has been deleted`,
+          });
+          rowHasError = true;
+        } else {
+          rowVehicle = vehicle;
+        }
+      }
       if (rowHasError) continue;
 
       const detail = new DriverDetail();
       detail.client = client;
       detail.transporter = transporter;
+      detail.vehicle = rowVehicle;
       detail.firstName = parsedRow.firstName;
       detail.lastName = parsedRow.lastName;
       detail.licenseToDrive.set(rowLicenses);
@@ -668,19 +719,20 @@ export class DriverDetailService implements IDriverDetailService {
     payload: CreateDriverDetailDto,
     actorExternalId?: string,
   ): Promise<DriverDetailResponse> {
-    const [client, transporter, licenses, geofences, actor] = await Promise.all(
-      [
+    const [client, transporter, vehicle, licenses, geofences, actor] =
+      await Promise.all([
         this.findClient(payload.client),
         this.findTransporter(payload.transporter),
+        this.findVehicle(payload.vehicle),
         this.findLicenses(payload.licenseToDrive),
         this.findGeofences(payload.geofences),
         this.findActor(actorExternalId),
-      ],
-    );
+      ]);
 
     const detail = new DriverDetail();
     detail.client = client;
     detail.transporter = transporter;
+    detail.vehicle = vehicle;
     detail.firstName = payload.firstName;
     detail.lastName = payload.lastName;
     detail.licenseToDrive.set(licenses);
@@ -703,12 +755,17 @@ export class DriverDetailService implements IDriverDetailService {
       throw new AppError("Driver detail not found", 404);
     }
 
-    const [client, transporter, licenses, geofences, actor] = await Promise.all(
-      [
+    const [client, transporter, vehicle, licenses, geofences, actor] =
+      await Promise.all([
         payload.client ? this.findClient(payload.client) : detail.client,
         payload.transporter !== undefined
           ? this.findTransporter(payload.transporter)
           : detail.transporter,
+        payload.vehicle !== undefined
+          ? this.findVehicle(payload.vehicle)
+          : detail.vehicle && !detail.vehicle.isDeleted
+            ? detail.vehicle
+            : null,
         payload.licenseToDrive !== undefined
           ? this.findLicenses(payload.licenseToDrive)
           : detail.licenseToDrive.getItems(),
@@ -718,11 +775,11 @@ export class DriverDetailService implements IDriverDetailService {
               .getItems()
               .filter((geofence) => !geofence.isDeleted),
         this.findActor(actorExternalId),
-      ],
-    );
+      ]);
 
     detail.client = client;
     detail.transporter = transporter;
+    detail.vehicle = vehicle;
     detail.licenseToDrive.set(licenses);
     detail.geofences.set(geofences);
     detail.updatedBy = actor;
@@ -771,6 +828,22 @@ export class DriverDetailService implements IDriverDetailService {
     return transporter;
   }
 
+  private async findVehicle(
+    externalId?: string | null,
+  ): Promise<AddVehicle | null> {
+    if (externalId === undefined || externalId === null || externalId === "") {
+      return null;
+    }
+    const vehicle = await this.em.fork().findOne(AddVehicle, {
+      externalId,
+      isDeleted: false,
+    });
+    if (!vehicle) {
+      throw new AppError("Vehicle not found", 404);
+    }
+    return vehicle;
+  }
+
   private async findLicenses(externalIds?: string[]): Promise<License[]> {
     if (!externalIds?.length) return [];
     const licenses = await this.em.fork().find(License, {
@@ -798,28 +871,7 @@ export class DriverDetailService implements IDriverDetailService {
   private async findActor(
     userExternalId?: string,
   ): Promise<Client | undefined> {
-    if (userExternalId === undefined) return undefined;
-    if (typeof userExternalId !== "string" || !userExternalId.trim()) {
-      throw new AppError("Invalid user ID", 401);
-    }
-
-    const em = this.em.fork();
-    const user = await em.findOne(User, {
-      externalId: userExternalId,
-      isDeleted: false,
-      status: Status.ACTIVE,
-    });
-    if (!user) {
-      throw new AppError("User not found", 401);
-    }
-
-    // Admin/users may exist without a Client row; createdBy/updatedBy stay unset.
-    const actor = await em.findOne(Client, {
-      externalId: user.externalId,
-      isDeleted: false,
-      status: Status.ACTIVE,
-    });
-    return actor ?? undefined;
+    return resolveActorClientByExternalId(this.em, userExternalId);
   }
 
   private assignOptionalFields(
@@ -1068,6 +1120,8 @@ export class DriverDetailService implements IDriverDetailService {
   }
 
   private toResponse(detail: DriverDetail): DriverDetailResponse {
+    const vehicle =
+      detail.vehicle && !detail.vehicle.isDeleted ? detail.vehicle : null;
     return {
       id: detail.externalId,
       client: {
@@ -1081,6 +1135,9 @@ export class DriverDetailService implements IDriverDetailService {
             name: detail.transporter.name ?? null,
             companyName: detail.transporter.companyName,
           }
+        : null,
+      vehicle: vehicle
+        ? { id: vehicle.externalId, vehicle: vehicle.vehicle }
         : null,
       firstName: detail.firstName,
       lastName: detail.lastName,

@@ -1,11 +1,8 @@
 import { EntityManager } from "@mikro-orm/mysql";
 import { inject, injectable } from "tsyringe";
 import { FormError } from "../domain/dto/FormError";
-import { Client } from "../domain/entities/mysql/Client";
-import { User } from "../domain/entities/mysql/User";
 import { MenuItem } from "../domain/entities/mysql/MenuItem";
 import { MenuType } from "../domain/enums/MenuType";
-import { Status } from "../domain/enums/status";
 import {
   MenuSidebarItem,
   MenuSidebarPermissions,
@@ -14,6 +11,7 @@ import {
 import { IMenuItemRepository } from "../domain/repositories/mysql/IMenuItemRepository";
 import { IUserMenuPermissionRepository } from "../domain/repositories/mysql/IUserMenuPermissionRepository";
 import { AppError } from "../utils/errors";
+import { resolveActorClient } from "../utils/resolveActorClient";
 import {
   GetUserMenusOptions,
   IMenuItemService,
@@ -284,23 +282,7 @@ export class MenuItemService implements IMenuItemService {
     }
 
     if (actorUserId !== undefined) {
-      if (!Number.isSafeInteger(actorUserId) || actorUserId <= 0) {
-        throw new AppError("Invalid user ID", 401);
-      }
-      const authUser = await em.findOne(User, {
-        id: actorUserId,
-        isDeleted: false,
-        status: Status.ACTIVE,
-      });
-      if (!authUser) {
-        throw new AppError("User not found", 401);
-      }
-      // Admin/users may exist without a Client row; updatedBy stays unset.
-      const actor = await em.findOne(Client, {
-        externalId: authUser.externalId,
-        isDeleted: false,
-        status: Status.ACTIVE,
-      });
+      const actor = await resolveActorClient(em, actorUserId);
       if (actor) {
         updateData.updatedBy = actor;
       }
