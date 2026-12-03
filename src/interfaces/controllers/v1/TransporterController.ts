@@ -119,35 +119,16 @@ export class TransporterController {
             }
 
 
-            const updatedTransporter =
-                await this.transporterService.updateTransporter(
-                    transporterId,
-                    dto
-                );
+            await this.transporterService.updateTransporter(
+                transporterId,
+                dto
+            );
+            const transporter =
+                await this.transporterService.getTransporterById(transporterId);
 
             res.status(200).json({
                 message: "Transporter updated successfully",
-                data: {
-                    id: updatedTransporter.externalId,
-                    userName: updatedTransporter.userName,
-                    companyName: updatedTransporter.companyName,
-                    name: updatedTransporter.name,
-                    email: updatedTransporter.email,
-                    phone: updatedTransporter.phone,
-                    address: updatedTransporter.address,
-                    inactiveTime: updatedTransporter.inactiveTime,
-                    subscriptionStartDate: updatedTransporter.subscriptionStartDate,
-                    subscriptionDueDate: updatedTransporter.subscriptionDueDate,
-                    subscriptionExtendDate: updatedTransporter.subscriptionExtendDate,
-                    subscriptionExpiryCount: updatedTransporter.subscriptionExpiryCount,
-                    maximumRadiusForNearestPOI: updatedTransporter.maximumRadiusForNearestPOI,
-                    minimumDistanceForAddress: updatedTransporter.minimumDistanceForAddress,
-                    dataRestriction: updatedTransporter.dataRestriction,
-                    client: updatedTransporter.client,
-                    status: updatedTransporter.status,
-                    reason: updatedTransporter.reason,
-                    updatedAt: updatedTransporter.updatedAt,
-                },
+                data: transporter,
             });
         }
     );
