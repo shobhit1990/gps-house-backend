@@ -5,7 +5,6 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
-  Matches,
   MaxLength,
   ValidateIf,
 } from "class-validator";
@@ -26,9 +25,6 @@ export class CreateDeviceDto {
   imei!: string;
 
   @IsString()
-  @Matches(/^\d{24}$/, {
-    message: "simNumber must contain exactly 24 digits",
-  })
   @Transform(trimString)
   simNumber!: string;
 
@@ -39,9 +35,6 @@ export class CreateDeviceDto {
 
   @IsOptional()
   @IsString()
-  @Matches(/^\d{24}$/, {
-    message: "secondarySimNumber must contain exactly 24 digits",
-  })
   @Transform(trimString)
   secondarySimNumber?: string | null;
 
@@ -107,9 +100,6 @@ export class UpdateDeviceDto {
 
   @ValidateIf((_object, value) => value !== undefined)
   @IsString()
-  @Matches(/^\d{24}$/, {
-    message: "simNumber must contain exactly 24 digits",
-  })
   @Transform(trimString)
   simNumber?: string;
 
@@ -121,9 +111,6 @@ export class UpdateDeviceDto {
 
   @IsOptional()
   @IsString()
-  @Matches(/^\d{24}$/, {
-    message: "secondarySimNumber must contain exactly 24 digits",
-  })
   @Transform(trimString)
   secondarySimNumber?: string | null;
 
