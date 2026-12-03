@@ -5,7 +5,6 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
-  Matches,
   MaxLength,
   ValidateIf,
 } from "class-validator";
@@ -33,9 +32,6 @@ export class CreateAddInventoryDto {
 
   @IsOptional()
   @IsString()
-  @Matches(/^\d{24}$/, {
-    message: "simNumber must contain exactly 24 digits",
-  })
   @Transform(({ value }) => trimOptional(value))
   simNumber?: string | null;
 
@@ -46,9 +42,6 @@ export class CreateAddInventoryDto {
 
   @IsOptional()
   @IsString()
-  @Matches(/^\d{24}$/, {
-    message: "secondarySimNumber must contain exactly 24 digits",
-  })
   @Transform(({ value }) => trimOptional(value))
   secondarySimNumber?: string | null;
 
@@ -125,9 +118,6 @@ export class UpdateAddInventoryDto {
 
   @IsOptional()
   @IsString()
-  @Matches(/^\d{24}$/, {
-    message: "simNumber must contain exactly 24 digits",
-  })
   @Transform(({ value }) => trimOptional(value))
   simNumber?: string | null;
 
@@ -139,9 +129,6 @@ export class UpdateAddInventoryDto {
 
   @IsOptional()
   @IsString()
-  @Matches(/^\d{24}$/, {
-    message: "secondarySimNumber must contain exactly 24 digits",
-  })
   @Transform(({ value }) => trimOptional(value))
   secondarySimNumber?: string | null;
 
