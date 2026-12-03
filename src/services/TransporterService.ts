@@ -1,7 +1,10 @@
 import { inject, injectable } from "tsyringe";
 import { EntityManager } from "@mikro-orm/mysql";
 
-import { ITransporterService } from "./interfaces/ITransporterService";
+import {
+  ITransporterService,
+  TransporterResponse,
+} from "./interfaces/ITransporterService";
 import { ITransporterRepository } from "../domain/repositories/mysql/ITranporterRepository";
 import {
   CreateTransporterDto,
@@ -29,7 +32,9 @@ export class TransporterService implements ITransporterService {
     private readonly em: EntityManager,
   ) {}
 
-  async getTransporter(clientExternalId?: string): Promise<any[]> {
+  async getTransporter(
+    clientExternalId?: string,
+  ): Promise<TransporterResponse[]> {
     if (clientExternalId) {
       const client = await this.em.fork().findOne(Client, {
         externalId: clientExternalId,
@@ -40,37 +45,13 @@ export class TransporterService implements ITransporterService {
       }
     }
 
-    const transporter =
+    const transporters =
       await this.transporterRepository.getTransporter(clientExternalId);
 
-    return transporter.map((transporter) => ({
-      id: transporter.externalId,
-      client: transporter.client?.name,
-      language: transporter.language?.languageName,
-      timezone: transporter.timezone?.timeZone,
-      inactiveTime: transporter.inactiveTime,
-      userName: transporter.userName,
-      subscriptionStartDate: transporter.subscriptionStartDate ?? null,
-      subscriptionDueDate: transporter.subscriptionDueDate ?? null,
-      subscriptionExtendDate: transporter.subscriptionExtendDate ?? null,
-      subscriptionExpiryCount: transporter.subscriptionExpiryCount ?? null,
-      maximumRadiusForNearestPOI:
-        transporter.maximumRadiusForNearestPOI ?? null,
-      minimumDistanceForAddress: transporter.minimumDistanceForAddress ?? null,
-      dataRestriction: transporter.dataRestriction ?? null,
-      companyName: transporter.companyName,
-      name: transporter.name,
-      email: transporter.email,
-      phone: transporter.phone,
-      address: transporter.address,
-      status: transporter.status,
-      reason: transporter.reason ?? null,
-      createdAt: transporter.createdAt,
-      updatedAt: transporter.updatedAt,
-    }));
+    return transporters.map((transporter) => this.toResponse(transporter));
   }
 
-  async getTransporterById(externalId: string): Promise<any | null> {
+  async getTransporterById(externalId: string): Promise<TransporterResponse> {
     const transporter =
       await this.transporterRepository.getTransporterById(externalId);
 
@@ -78,31 +59,65 @@ export class TransporterService implements ITransporterService {
       throw new AppError("Transporter not found", 404, null);
     }
 
+    return this.toResponse(transporter);
+  }
+
+  private toResponse(transporter: Transporter): TransporterResponse {
     return {
       id: transporter.externalId,
-      client: transporter.client?.name,
-      language: transporter.language?.languageName,
-      timezone: transporter.timezone?.timeZone,
-      inactiveTime: transporter.inactiveTime,
+      client: transporter.client
+        ? {
+            id: transporter.client.externalId,
+            name: transporter.client.name ?? null,
+            companyName: transporter.client.companyName,
+          }
+        : null,
+      language: transporter.language
+        ? {
+            id: transporter.language.externalId,
+            languageName: transporter.language.languageName,
+          }
+        : null,
+      timezone: transporter.timezone
+        ? {
+            id: transporter.timezone.externalId,
+            timeZone: transporter.timezone.timeZone,
+          }
+        : null,
+      inactiveTime: transporter.inactiveTime ?? null,
       userName: transporter.userName,
-      subscriptionStartDate: transporter.subscriptionStartDate ?? null,
-      subscriptionDueDate: transporter.subscriptionDueDate ?? null,
-      subscriptionExtendDate: transporter.subscriptionExtendDate ?? null,
+      subscriptionStartDate: this.toDateOnly(
+        transporter.subscriptionStartDate,
+      ),
+      subscriptionDueDate: this.toDateOnly(transporter.subscriptionDueDate),
+      subscriptionExtendDate: this.toDateOnly(
+        transporter.subscriptionExtendDate,
+      ),
       subscriptionExpiryCount: transporter.subscriptionExpiryCount ?? null,
       maximumRadiusForNearestPOI:
         transporter.maximumRadiusForNearestPOI ?? null,
       minimumDistanceForAddress: transporter.minimumDistanceForAddress ?? null,
       dataRestriction: transporter.dataRestriction ?? null,
       companyName: transporter.companyName,
-      name: transporter.name,
-      email: transporter.email,
-      phone: transporter.phone,
-      address: transporter.address,
-      status: transporter.status,
+      name: transporter.name ?? null,
+      email: transporter.email ?? null,
+      phone:
+        transporter.phone === undefined || transporter.phone === null
+          ? null
+          : String(transporter.phone),
+      address: transporter.address ?? null,
+      status: transporter.status ?? null,
       reason: transporter.reason ?? null,
       createdAt: transporter.createdAt,
       updatedAt: transporter.updatedAt,
     };
+  }
+
+  private toDateOnly(value?: Date | null): string | null {
+    if (!value) return null;
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return null;
+    return date.toISOString().slice(0, 10);
   }
 
   async createTransporter(dto: CreateTransporterDto): Promise<Transporter> {
