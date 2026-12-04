@@ -5,6 +5,12 @@ import { Device } from "../../entities/mysql/Device";
 export interface IDeviceRepository {
   getDevices(): Promise<Device[]>;
 
+  /**
+   * Devices not linked to an active vehicle.
+   * `exceptVehicleExternalId` keeps that vehicle's current device in the list (edit form).
+   */
+  getAssignableDevices(exceptVehicleExternalId?: string): Promise<Device[]>;
+
   getDeviceById(externalId: string): Promise<Device | null>;
 
   getDeviceByImei(imei: string): Promise<Device | null>;

@@ -1,6 +1,7 @@
 import { EntityManager } from "@mikro-orm/mysql";
 import { injectable } from "tsyringe";
 import { AddInventory } from "../../../../domain/entities/mysql/AddInventory";
+import { AddVehicle } from "../../../../domain/entities/mysql/AddVehicle";
 import { Client } from "../../../../domain/entities/mysql/Client";
 import { Device } from "../../../../domain/entities/mysql/Device";
 import { DeviceType } from "../../../../domain/entities/mysql/DeviceType";
@@ -22,6 +23,41 @@ export class DeviceRepository implements IDeviceRepository {
         { isDeleted: false },
         { populate: [...populate]},
       );
+  }
+
+  async getAssignableDevices(
+    exceptVehicleExternalId?: string,
+  ): Promise<Device[]> {
+    const em = this.em.fork();
+    const assignedVehicles = await em.find(
+      AddVehicle,
+      {
+        isDeleted: false,
+        device: { $ne: null },
+        ...(exceptVehicleExternalId
+          ? { externalId: { $ne: exceptVehicleExternalId } }
+          : {}),
+      },
+      { populate: ["device"] },
+    );
+    const assignedDeviceIds = [
+      ...new Set(
+        assignedVehicles
+          .map((vehicle) => vehicle.device?.id)
+          .filter((id): id is number => typeof id === "number"),
+      ),
+    ];
+
+    return em.find(
+      Device,
+      {
+        isDeleted: false,
+        ...(assignedDeviceIds.length > 0
+          ? { id: { $nin: assignedDeviceIds } }
+          : {}),
+      },
+      { populate: [...populate] },
+    );
   }
 
   async getDeviceById(externalId: string): Promise<Device | null> {

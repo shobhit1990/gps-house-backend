@@ -212,7 +212,12 @@ export class MasterController {
   );
 
   getMasterDeviceList = asyncHandler(async (req: Request, res: Response) => {
-    const deviceList = await this.deviceService.getDevices();
+    const exceptVehicle = this.parseOptionalQueryString(
+      req.query.vehicle,
+      "vehicle",
+    );
+    const deviceList =
+      await this.deviceService.getAssignableDevices(exceptVehicle);
 
     res.status(200).json({
       data: this.onlyActive(deviceList),
