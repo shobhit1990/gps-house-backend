@@ -281,7 +281,14 @@ export class AddVehicleService implements IAddVehicleService {
     if (payload.vehicle !== undefined) {
       await this.assertVehicleNumberUnique(payload.vehicle, externalId);
     }
-    if (device) {
+    // Only validate device assignment when the device actually changes.
+    // Status-only (or any other) updates that resend the vehicle's own
+    // device must not fail with "Device is already assigned to a vehicle".
+    if (
+      typeof payload.device === "string" &&
+      device &&
+      device.externalId !== existing.device?.externalId
+    ) {
       await this.assertDeviceUnassigned(device, externalId);
     }
 
@@ -304,7 +311,7 @@ export class AddVehicleService implements IAddVehicleService {
   ): Promise<void> {
     const assigned = await this.em.fork().findOne(AddVehicle, {
       isDeleted: false,
-      device: device.id,
+      device: { id: device.id },
       ...(excludeVehicleExternalId
         ? { externalId: { $ne: excludeVehicleExternalId } }
         : {}),
