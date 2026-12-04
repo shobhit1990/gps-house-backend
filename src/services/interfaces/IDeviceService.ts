@@ -37,6 +37,9 @@ export interface DeviceInventoryResponse {
 
 export interface IDeviceService {
   getDevices(): Promise<DeviceResponse[]>;
+  getAssignableDevices(
+    exceptVehicleExternalId?: string,
+  ): Promise<DeviceResponse[]>;
   getDeviceById(externalId: string): Promise<DeviceResponse>;
   getAvailableInventories(): Promise<DeviceInventoryResponse[]>;
   getAvailableInventoryByExternalId(

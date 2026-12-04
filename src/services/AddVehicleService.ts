@@ -216,6 +216,7 @@ export class AddVehicleService implements IAddVehicleService {
       payload.subscriptionDueDate,
     );
     await this.assertVehicleNumberUnique(payload.vehicle);
+    await this.assertDeviceUnassigned(device);
 
     const vehicle = new AddVehicle();
     this.assignFields(vehicle, payload);
@@ -280,6 +281,9 @@ export class AddVehicleService implements IAddVehicleService {
     if (payload.vehicle !== undefined) {
       await this.assertVehicleNumberUnique(payload.vehicle, externalId);
     }
+    if (device) {
+      await this.assertDeviceUnassigned(device, externalId);
+    }
 
     this.assignFields(existing, payload);
     existing.client = client;
@@ -292,6 +296,32 @@ export class AddVehicleService implements IAddVehicleService {
 
   async deleteAddVehicle(externalId: string): Promise<void> {
     await this.vehicleRepository.deleteAddVehicle(externalId);
+  }
+
+  private async assertDeviceUnassigned(
+    device: Device,
+    excludeVehicleExternalId?: string,
+  ): Promise<void> {
+    const assigned = await this.em.fork().findOne(AddVehicle, {
+      isDeleted: false,
+      device: device.id,
+      ...(excludeVehicleExternalId
+        ? { externalId: { $ne: excludeVehicleExternalId } }
+        : {}),
+    });
+    if (!assigned) {
+      return;
+    }
+
+    const error = new FormError();
+    error.field = "device";
+    error.message = "Device is already assigned to a vehicle";
+    throw new AppError(
+      "Device is already assigned to a vehicle",
+      400,
+      null,
+      [error],
+    );
   }
 
   private async assertVehicleNumberUnique(

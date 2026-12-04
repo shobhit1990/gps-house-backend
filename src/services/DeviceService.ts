@@ -30,6 +30,15 @@ export class DeviceService implements IDeviceService {
     return devices.map((device) => this.toResponse(device));
   }
 
+  async getAssignableDevices(
+    exceptVehicleExternalId?: string,
+  ): Promise<DeviceResponse[]> {
+    const devices = await this.deviceRepository.getAssignableDevices(
+      exceptVehicleExternalId,
+    );
+    return devices.map((device) => this.toResponse(device));
+  }
+
   async getDeviceById(externalId: string): Promise<DeviceResponse> {
     const device = await this.deviceRepository.getDeviceById(externalId);
     if (!device) throw new AppError("Device not found", 404);
